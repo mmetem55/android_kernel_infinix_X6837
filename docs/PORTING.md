@@ -16,8 +16,8 @@ MediaTek keeps almost everything out of tree. Start from the device's shipped mo
 (`modules.load` in its `vendor_boot` ramdisk, and the equivalent list for `vendor_dlkm`): that is
 the exact set the vendor considered necessary, in the order they considered correct. Reproducing
 that list is a better goal than reproducing any particular source tree.
-[`mindone/vendor_boot.modules.load`](../mindone/vendor_boot.modules.load) and
-[`mindone/vendor_dlkm.modules.load`](../mindone/vendor_dlkm.modules.load) here are that list for
+[`X6837/vendor_boot.modules.load`](../X6837/vendor_boot.modules.load) and
+[`X6837/vendor_dlkm.modules.load`](../X6837/vendor_dlkm.modules.load) here are that list for
 this device, if you want to see the shape of one.
 
 Then check your build against it by name. "No build failures" says nothing on its own: a set can

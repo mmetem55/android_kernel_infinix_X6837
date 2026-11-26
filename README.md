@@ -1,6 +1,6 @@
 <div align="center">
 
-# Linux 6.12 · iKKO MindOne
+# Linux 6.12 · Infinix X6837
 
 ### An unofficial forward-port to 6.12, done by hand — an independent research project
 
@@ -33,15 +33,15 @@ loads on top of a Generic Kernel Image.
 
 ```
 kernel           //common:kernel_aarch64 — Google's GKI, unmodified gki_defconfig
-this repository  device tree + mindone.fragment + 278 out-of-tree drivers + 18 in-tree platform drivers
-contract         gki/aarch64/symbols/mindone — the symbols those drivers need from GKI
+this repository  device tree + X6837.fragment + 278 out-of-tree drivers + 18 in-tree platform drivers
+contract         gki/aarch64/symbols/X6837 — the symbols those drivers need from GKI
 module_layout    0xf6779cbd
 ```
 
 > **Status.** The Kleaf GKI mixed build below is what runs on the device today, not merely the
 > direction: `kernel_aarch64` builds from an unmodified `gki_defconfig` + Google's own fragment,
 > untouched by this tree, and the MediaTek platform drivers are either `module_outs` of a
-> separate `mindone` kernel_build on top of it or `ddk_module` targets in `mindone/modules/` —
+> separate `X6837` kernel_build on top of it or `ddk_module` targets in `X6837/modules/` —
 > never inside `kernel_aarch64` itself. Measured on the device (28.09): `module_layout
 > 0xf6779cbd`, 296 modules loaded, and the running `vmlinux` has no KMI difference from Google's
 > own ABI file for this base (0 of 776 documented imports missing). The standalone `make` path
@@ -62,11 +62,11 @@ to change.
 | | |
 |---|---|
 | **Kernel** | Google ACK `android16-6.12-2026-09` (`6.12.92`), consumed as `//common:kernel_aarch64` — this repository builds only the drivers on top of it |
-| **Device tree** | `mindone.dts` + 18 `mt6789-*.dtsi`, rebuilt from the stock DTB, **zero `dtc` warnings** |
-| **Config** | `mindone/mindone.fragment` on top of `gki_defconfig`, checked on every build by Kleaf's `check_defconfig`. `arch/arm64/configs/mindone_defconfig` remains for the legacy kernel-only `make` path, which no longer has a matching module build |
-| **Drivers** | `mindone/modules/` — 278 `ddk_module` targets, 3 257 C sources and headers |
-| **KMI** | `gki/aarch64/symbols/mindone` — what those drivers need from the kernel, in the format Google's own tooling writes |
-| **Load order** | `mindone/vendor_boot.modules.load` + `mindone/vendor_dlkm.modules.load` — the real 296, in the order the device loads them |
+| **Device tree** | `X6837.dts` + 18 `mt6789-*.dtsi`, rebuilt from the stock DTB, **zero `dtc` warnings** |
+| **Config** | `X6837/X6837.fragment` on top of `gki_defconfig`, checked on every build by Kleaf's `check_defconfig`. `arch/arm64/configs/X6837_defconfig` remains for the legacy kernel-only `make` path, which no longer has a matching module build |
+| **Drivers** | `X6837/modules/` — 278 `ddk_module` targets, 3 257 C sources and headers |
+| **KMI** | `gki/aarch64/symbols/X6837` — what those drivers need from the kernel, in the format Google's own tooling writes |
+| **Load order** | `X6837/vendor_boot.modules.load` + `X6837/vendor_dlkm.modules.load` — the real 296, in the order the device loads them |
 
 🚫 No blobs, no firmware, no bootloader, no prebuilt binaries — **verified by file content, not
 by extension.** Proprietary userspace is extracted by each user from their own device.
@@ -78,7 +78,7 @@ ACK, is the supported entry point. The workspace is the ACK repo manifest with `
 replaced by this repository:
 
 ```sh
-tools/bazel build //common/mindone:mindone_modules_install
+tools/bazel build //common/X6837:X6837_modules_install
 ```
 
 A plain `make` build of the kernel image alone still works, without a full Kleaf workspace — see
@@ -117,12 +117,11 @@ each driver.</td></tr>
 </table>
 
 <details open>
-<summary><b>The two written from scratch</b></summary>
+<summary><b>Written from scratch</b></summary>
 
 | | |
 |---|---|
-| `mindone_thermal` | thermal zones the stock tables never described |
-| `mindone_ufs_screen` | storage behaviour specific to this board |
+| `X6837_ufs_screen` | storage behaviour specific to this board |
 
 </details>
 
@@ -148,7 +147,7 @@ clock layer here is already current.
 | **Graphics** | MDP |
 | **Security** | fingerprint |
 | **System** | USB (adb/MTP), charging, suspend/resume, 96 Hz display |
-| **Thermal** | a kernel-owned skin-temperature zone at 46 °C, bound to CPU/GPU cooling in `mindone_thermal` |
+| **Thermal** | MediaTek thermal framework drivers; vendor policy via `thermal_core` |
 
 | 🚧 Unfinished | |
 |---|---|
@@ -201,7 +200,7 @@ that is where the drivers, the device tree, and all ongoing work live. **`androi
 the earlier step: the first forward-port of this device off its original vendor kernel, where
 the device tree and most of the driver work were first proven on real hardware. It is kept as
 history, unmaintained -- see its own README for what that means. The drivers are not duplicated
-there: `mindone/modules/` lives only on `android16-6.12` and builds against either kernel.
+there: `X6837/modules/` lives only on `android16-6.12` and builds against either kernel.
 
 ## 🔎 Useful beyond this phone
 
@@ -243,7 +242,7 @@ gen4m, MOLY modem firmware, `md1img`.
 <sub>
 
 **GPL-2.0**, as upstream Linux — see [COPYING](COPYING) and [LICENSES/](LICENSES).
-The reconstructed device tree and everything in `mindone/modules/` are under the same terms.
+The reconstructed device tree and everything in `X6837/modules/` are under the same terms.
 Files carrying an upstream MediaTek dual GPL-2.0/BSD header keep it unchanged.
 
 </sub>

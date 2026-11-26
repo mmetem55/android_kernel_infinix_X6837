@@ -1,0 +1,163 @@
+load("@rules_pkg//pkg:install.bzl", "pkg_install")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
+load(
+    "//build/kernel/kleaf:kernel.bzl",
+    "dtbo",
+    "kernel_abi",
+    "kernel_build",
+    "kernel_compile_commands",
+    "kernel_images",
+    "kernel_modules_install",
+)
+
+package(default_visibility = ["//visibility:public"])
+
+_X6837_IN_TREE_MODULES = [
+    "8250_mtk.ko",
+    "cfg80211.ko",
+    "clk-mediatek.ko",
+    "clk-mt6789.ko",
+    "deferred-free-helper.ko",
+    "drm_display_helper.ko",
+    "drm_dma_helper.ko",
+    "mac80211.ko",
+    "mtk-eint.ko",
+    "page_pool.ko",
+    "phy-mtk-ufs.ko",
+    "pinctrl-mt6789.ko",
+    "pinctrl-mtk-common-v2.ko",
+    "pinctrl-paris.ko",
+    "reset-ti-syscon.ko",
+    "ufs-mediatek.ko",
+]
+
+kernel_build(
+    name = "X6837",
+    srcs = ["//common:kernel_aarch64_sources"],
+    outs = [
+        "arch/arm64/boot/dts/mediatek/X6837.dtb",
+        "arch/arm64/boot/dts/mediatek/X6837-overlay.dtbo",
+    ],
+    arch = "arm64",
+    base_kernel = "//common:kernel_aarch64",
+    ddk_module_headers = ["//common:all_headers_aarch64"],
+    defconfig = "//common:arch/arm64/configs/gki_defconfig",
+    kmi_symbol_list = "//common:gki/aarch64/symbols/X6837",
+    trim_nonlisted_kmi = True,
+    pre_defconfig_fragments = ["X6837.fragment"],
+    make_goals = [
+        "modules",
+        "mediatek/X6837.dtb",
+        "mediatek/X6837-overlay.dtbo",
+    ],
+    makefile = "//common:Makefile",
+    module_outs = _X6837_IN_TREE_MODULES,
+    collect_unstripped_modules = True,
+    strip_modules = True,
+)
+
+kernel_modules_install(
+    name = "X6837_modules_install",
+    kernel_build = ":X6837",
+    kernel_modules = ["//common/X6837/modules:X6837_modules"],
+)
+
+kernel_images(
+    name = "X6837_images",
+    build_initramfs = True,
+    build_vendor_dlkm = True,
+    kernel_build = ":X6837",
+    kernel_modules_install = ":X6837_modules_install",
+    modules_list = "vendor_boot.modules.load",
+    modules_recovery_list = "vendor_boot.modules.load.recovery",
+    vendor_dlkm_modules_list = "vendor_dlkm.modules.load",
+)
+
+dtbo(
+    name = "X6837_dtbo",
+    srcs = [":X6837/X6837-overlay.dtbo"],
+    kernel_build = ":X6837",
+)
+
+kernel_abi(
+    name = "X6837_abi",
+    kernel_build = ":X6837",
+    kernel_modules = ["//common/X6837/modules:X6837_modules"],
+)
+
+kernel_compile_commands(
+    name = "X6837_compile_commands",
+    deps = [
+        ":X6837",
+        "//common/X6837/modules:X6837_modules",
+    ],
+)
+
+
+# ---------------------------------------------------------------------------
+# LineageOS integration (vendor/lineage/build/tasks/kernel.mk, "kernel platform" mode)
+#
+# BoardConfig.mk sets TARGET_KERNEL_PLATFORM_TARGET := X6837, so the Lineage build runs
+#   ./tools/bazel run //common/X6837:X6837_dist -- --destdir=<KERNEL_OUT>
+#   ./tools/bazel run //common/X6837:X6837_uapi_headers_dist -- --destdir=<genDir>
+# and then installs from <KERNEL_OUT>: Image.gz, System.map, dtbo.img, X6837.dtb and every *.ko
+# (flat) into boot ramdisk / vendor_dlkm, generating modules.dep/alias/softdep with depmod.
+# ---------------------------------------------------------------------------
+
+# kernel.mk subtracts the names in system_dlkm.modules.load from the module set it puts into
+# vendor_dlkm, and resolves modules.dep dependencies of the remaining modules against an "extra" staging
+# dir. There is no system_dlkm on this device and /lib/modules (first-stage ramdisk) is gone once Android is
+# running, so any dependency written as a path outside /vendor_dlkm (e.g. "/0.0/lib/modules/x.ko") cannot be
+# opened by modprobe and silently disables every vendor_dlkm module that depends on it (mali/ged/sspm/ccci/...).
+# Therefore keep this list EMPTY: all modules (including the first-stage ones, which are also loaded from
+# vendor_boot) go into vendor_dlkm, so every modules.dep entry is /vendor_dlkm/lib/modules/<m>.ko.
+# modprobe loads only the names in vendor_dlkm.modules.load; already loaded dependencies return EEXIST (ok).
+genrule(
+    name = "X6837_system_dlkm_modules_load",
+    srcs = [
+        "vendor_boot.modules.load",
+        "vendor_boot.modules.load.recovery",
+        "vendor_dlkm.modules.load",
+    ],
+    outs = ["system_dlkm.modules.load"],
+    cmd = ": > $@",
+)
+
+pkg_files(
+    name = "X6837_dist_files",
+    srcs = [
+        "//common:kernel_aarch64",
+        # GKI modules the device loads that the X6837 module set does not already install
+        "//common:kernel_aarch64/drivers/block/zram/zram.ko",
+        "//common:kernel_aarch64/drivers/net/mii.ko",
+        "//common:kernel_aarch64/drivers/net/usb/usbnet.ko",
+        "//common:kernel_aarch64/lib/crypto/libarc4.ko",
+        "//common:kernel_aarch64/mm/zsmalloc.ko",
+        "//common:kernel_aarch64/net/rfkill/rfkill.ko",
+        ":X6837",
+        ":X6837_dtbo",
+        ":X6837_modules_install",
+        ":X6837_system_dlkm_modules_load",
+    ],
+    strip_prefix = strip_prefix.files_only(),
+    visibility = ["//visibility:private"],
+)
+
+pkg_install(
+    name = "X6837_dist",
+    srcs = [":X6837_dist_files"],
+    destdir = "out/X6837/dist",
+)
+
+pkg_files(
+    name = "X6837_uapi_headers_dist_files",
+    srcs = ["//common:kernel_aarch64_uapi_headers"],
+    strip_prefix = strip_prefix.files_only(),
+    visibility = ["//visibility:private"],
+)
+
+pkg_install(
+    name = "X6837_uapi_headers_dist",
+    srcs = [":X6837_uapi_headers_dist_files"],
+    destdir = "out/X6837/dist",
+)

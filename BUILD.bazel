@@ -260,7 +260,6 @@ write_file(
 common_kernel(
     name = "kernel_aarch64",
     outs = DEFAULT_GKI_OUTS,
-    module_signing_key = "@mindone_keys//:signing_key.pem",
     abi_definition_stg = "gki/aarch64/abi.stg",
     additional_kmi_symbol_lists = [":aarch64_additional_kmi_symbol_lists"],
     arch = "arm64",
@@ -1823,7 +1822,7 @@ ddk_headers(
         ":all_headers_allowlist_common_globs",
         ":all_headers_allowlist_exynos",
         ":all_headers_allowlist_vivo",
-        ":all_headers_allowlist_mindone",
+        ":all_headers_allowlist_X6837",
         ":pkvm_headers_aarch64",
         ":xhci_headers",
     ],
@@ -2014,14 +2013,14 @@ ddk_headers(
 )
 
 ddk_headers(
-    name = "all_headers_root_mindone",
-    hdrs = [":all_headers_allowlist_mindone"],
+    name = "all_headers_root_X6837",
+    hdrs = [":all_headers_allowlist_X6837"],
     linux_includes = ["."],
     visibility = ["//visibility:public"],
 )
 
 ddk_headers(
-    name = "all_headers_allowlist_mindone",
+    name = "all_headers_allowlist_X6837",
     hdrs = glob([
         "drivers/android/debug_kinfo.h",
         "drivers/clk/mediatek/*.h",
@@ -3468,5 +3467,5 @@ pkg_zip(
 
 exports_files([
     "Makefile",
-    "gki/aarch64/symbols/mindone",
+    "gki/aarch64/symbols/X6837",
 ])

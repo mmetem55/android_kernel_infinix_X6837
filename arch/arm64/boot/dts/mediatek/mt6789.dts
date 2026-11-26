@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * mt6789.dts -- boot-minimal DTS for mt6789 (iKKO MindOne) on ACK 6.1.175
+ * mt6789.dts -- boot-minimal DTS for mt6789 (Infinix X6837) on ACK 6.1.175
  *
  * Base assembled 2026-08-19 from a 5.10 donor mt6789.dts (another community MT6789 device
  * tree, not vendored into this repository), trimmed to the boot-to-init-without-display
@@ -72,8 +72,8 @@
 #include <dt-bindings/reset/ti-syscon.h>
 
 / {
-	model = "iKKO MindOne (mt6789, boot-minimal)";
-	compatible = "ikko,mindone", "mediatek,mt6789";
+	model = "Infinix X6837 (mt6789, boot-minimal)";
+	compatible = "infinix,X6837", "mediatek,mt6789";
 	interrupt-parent = <&gic>;
 	#address-cells = <2>;
 	#size-cells = <2>;

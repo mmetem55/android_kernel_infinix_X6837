@@ -7,7 +7,7 @@
 #
 # Requires: LLVM/clang 19.1.4 for aarch64 (see README.md — the toolchain version is
 # not cosmetic, it changes module CRCs / module_layout that out-of-tree modules
-# in mindone/modules must match) and pahole 1.31 for BTF. Host: Linux aarch64 or x86_64 with
+# in X6837/modules must match) and pahole 1.31 for BTF. Host: Linux aarch64 or x86_64 with
 # a cross-capable clang/lld.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -51,7 +51,7 @@ echo "== source:    $(pwd) @ $(git rev-parse --short HEAD 2>/dev/null || echo un
 echo "== stamps:    $KBUILD_BUILD_USER@$KBUILD_BUILD_HOST, $KBUILD_BUILD_TIMESTAMP"
 echo "== output:    $OUT"
 
-make O="$OUT" mindone_defconfig
+make O="$OUT" X6837_defconfig
 make O="$OUT" -j"$JOBS" Image modules dtbs
 
 REL=$(cat "$OUT/include/config/kernel.release" 2>/dev/null || echo unknown)

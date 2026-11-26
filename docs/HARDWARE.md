@@ -19,8 +19,7 @@ open Codec2 HAL.
 
 **Graphics.** MDP.
 
-**Thermal.** A kernel-owned skin-temperature zone at 46 °C, bound to CPU/GPU cooling in
-`mindone_thermal`.
+**Thermal.** MediaTek thermal framework drivers; vendor policy is applied by `thermal_core`.
 
 ## What does not
 

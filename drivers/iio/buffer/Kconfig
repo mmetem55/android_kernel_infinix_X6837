@@ -50,6 +50,5 @@ config IIO_KFIFO_BUF
 config IIO_TRIGGERED_BUFFER
 	tristate "Industrial I/O triggered buffer support"
 	select IIO_TRIGGER
-	select IIO_KFIFO_BUF
 	help
 	  Provides helper functions for setting up triggered buffers.

@@ -7,9 +7,9 @@ act on.
 
 State which of these you have, because the answer changes completely:
 
-- the **same device** (iKKO MindOne), or
+- the **same device** (Infinix X6837), or
 - a **different MT6789/MT8781 device** — most of this tree is SoC-level and should transfer, but
-  the device tree under `arch/arm64/boot/dts/mediatek/mindone.dts` will not.
+  the device tree under `arch/arm64/boot/dts/mediatek/X6837.dts` will not.
 
 Then include:
 
@@ -32,14 +32,14 @@ For a module that will not load, `dmesg` around the `insmod` and the output of
 - Keep comments in the code itself short and rare. The history is where a change is explained,
   not a comment block next to it.
 - English only, in code and in commit messages.
-- No binaries, no firmware, no absolute paths from your machine. `mindone/modules/tools/scripts/tree-lint.py`
-  and `mindone/modules/tools/scripts/extpathcheck.py` check this; run them before sending.
+- No binaries, no firmware, no absolute paths from your machine. `X6837/modules/tools/scripts/tree-lint.py`
+  and `X6837/modules/tools/scripts/extpathcheck.py` check this; run them before sending.
 
 ## Before you send
 
 ```sh
-python3 mindone/modules/tools/scripts/tree-lint.py
-python3 mindone/modules/tools/scripts/extpathcheck.py
+python3 X6837/modules/tools/scripts/tree-lint.py
+python3 X6837/modules/tools/scripts/extpathcheck.py
 ```
 
 If your change touches a module, build it and let `kocheck.py` verify it against the kernel you

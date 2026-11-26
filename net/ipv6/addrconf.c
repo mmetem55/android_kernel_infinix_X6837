@@ -2791,6 +2791,41 @@ int addrconf_prefix_rcv_add_addr(struct net *net, struct net_device *dev,
 }
 EXPORT_SYMBOL_GPL(addrconf_prefix_rcv_add_addr);
 
+/*
+ * MediaTek ccmni (cellular modem) interfaces: the modem hands out the interface
+ * identifier (fe80::1:0:<32bit>) and the IMS SIP stack (volte_imsm/imcb/volte_stack)
+ * binds to <RA prefix>:<same IID>.  Android's netd switches the interface to
+ * addr_gen_mode=random, so SLAAC would produce a different address, bind() on the
+ * modem-IID address fails with EADDRNOTAVAIL and IMS can never register
+ * (PDN is torn down and re-created every few seconds).  Reuse the modem IID for SLAAC.
+ */
+static bool addrconf_ccmni_modem_iid(struct net_device *dev,
+				     struct inet6_dev *idev,
+				     struct in6_addr *addr)
+{
+	struct inet6_ifaddr *ifp;
+	bool found = false;
+
+	if (dev->type != ARPHRD_NONE || strncmp(dev->name, "ccmni", 5))
+		return false;
+
+	read_lock_bh(&idev->lock);
+	list_for_each_entry(ifp, &idev->addr_list, if_list) {
+		const u8 *a = ifp->addr.s6_addr;
+
+		if (!(ipv6_addr_type(&ifp->addr) & IPV6_ADDR_LINKLOCAL))
+			continue;
+		if (a[8] || a[9] != 0x01 || a[10] || a[11])
+			continue;
+		memcpy(addr->s6_addr + 8, a + 8, 8);
+		found = true;
+		break;
+	}
+	read_unlock_bh(&idev->lock);
+
+	return found;
+}
+
 void addrconf_prefix_rcv(struct net_device *dev, u8 *opt, int len, bool sllao)
 {
 	struct prefix_info *pinfo;
@@ -2917,6 +2952,8 @@ void addrconf_prefix_rcv(struct net_device *dev, u8 *opt, int len, bool sllao)
 				memcpy(addr.s6_addr + 8,
 				       in6_dev->token.s6_addr + 8, 8);
 				read_unlock_bh(&in6_dev->lock);
+				tokenized = true;
+			} else if (addrconf_ccmni_modem_iid(dev, in6_dev, &addr)) {
 				tokenized = true;
 			} else if (is_addr_mode_generate_stable(in6_dev) &&
 				   !ipv6_generate_stable_address(&addr, 0,

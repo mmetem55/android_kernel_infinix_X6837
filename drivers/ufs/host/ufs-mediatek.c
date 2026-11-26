@@ -916,7 +916,7 @@ static void ufs_mtk_init_clocks(struct ufs_hba *hba)
 	}
 
 	/*
-	 * MINDONE-UFS-CLKSCALE (G4): DT names the clocks but the freq-table-hz of ufs_sel
+	 * X6837-UFS-CLKSCALE (G4): DT names the clocks but the freq-table-hz of ufs_sel
 	 * is zero (stub / incomplete DT) - the generic ufshcd_devfreq_init()
 	 * (drivers/ufs/core/ufshcd.c) then registers a degenerate 0/0 Hz OPP from
 	 * list_first_entry(). Do not raise CAP_CLK_SCALING (and do not create devfreq)
@@ -1864,7 +1864,7 @@ static void _ufs_mtk_clk_scale(struct ufs_hba *hba, bool scale_up)
 		return;
 
 	/*
-	 * MINDONE-UFS-CLKSCALE (F4251): MT6789 has no "ufs_fde" clock (the FDE
+	 * X6837-UFS-CLKSCALE (F4251): MT6789 has no "ufs_fde" clock (the FDE
 	 * engine is clocked differently), and the v6.17 backport silently bailed
 	 * out here on `!fde_clki` while the caller ufs_mtk_clk_scale() had already
 	 * set clki->curr_freq = min: the core believed the clock was switched but

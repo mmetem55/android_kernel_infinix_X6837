@@ -1,0 +1,1 @@
+../mtk_charger_framework/tran_mtk_charger.h

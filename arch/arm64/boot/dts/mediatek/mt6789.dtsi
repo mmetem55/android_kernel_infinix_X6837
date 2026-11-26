@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: (GPL-2.0 OR MIT)
 /*
- * MediaTek MT6789 (Helio G99) silicon as seen by the iKKO MindOne stock device tree.
+ * MediaTek MT6789 (Helio G99) silicon as seen by the Infinix X6837 stock device tree.
  * Split out of the flat decompiled tree by tools/scripts/dts-split.py; the board file
- * mindone.dts includes this and adds what is specific to the phone.
+ * X6837.dts includes this and adds what is specific to the phone.
  */
 
 #include <dt-bindings/interrupt-controller/arm-gic.h>
@@ -422,13 +422,14 @@
 
 	fpsgo: fpsgo {
 		compatible = "mediatek,fpsgo";
-		status = "disabled";
 		interconnects = <&dvfsrc 0x01 &dvfsrc 0x00>;
 		interconnect-names = "fpsgo-perf-bw";
 		required-opps = <&dvfsrc_freq_opp0>;
 		gcc_enable = <0x01>;
 		fbt_cpu_mask = <0xff 0xc0 0x3f 0xff>;
 		sbe_resceue_enable = <0x01>;
+		/* TEMP: bootloop bisect (oops ~1ms after trace_mmstat); re-enable once fixed */
+		status = "disabled";
 	};
 
 	mcupm: mcupm@c540000 {

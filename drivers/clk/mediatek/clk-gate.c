@@ -21,9 +21,9 @@ static unsigned long long profile_time[4];
 static bool is_registered;
 
 /*
- * MINDONE-CLK-PWRGUARD (F3795/F3806/F3794).
+ * X6837-CLK-PWRGUARD (F3795/F3806/F3794).
  *
- * The mt6789 subsystem clock providers registered out-of-tree from mindone/modules
+ * The mt6789 subsystem clock providers registered out-of-tree from X6837/modules
  * (clk_mt6789_mmsys/_cam/_img/_vcodec/_audiosys/_bus/_i2c/_impen, all built
  * through this same in-tree mtk_clk_gate_ops_* / mtk_clk_simple_probe(), see
  * F3795) have core->dev == NULL: nothing ever attaches runtime PM to them.
@@ -42,7 +42,7 @@ static bool is_registered;
  * (F3795 correction, 2026-09-06). Instead this guards the read the same way
  * MediaTek's own downstream clkchk-mt6789 tool stays safe on a live device:
  * it never touches a subsystem's CG register directly either, it reads
- * SPM PWR_STATUS/PWR_STATUS_2ND first (mindone/modules/clkpd_chk_mt6789/
+ * SPM PWR_STATUS/PWR_STATUS_2ND first (X6837/modules/clkpd_chk_mt6789/
  * clkchk-mt6789.c:114-131,283-306) and only looks at the CG bits once the
  * domain bit confirms the subsystem is powered.
  *
@@ -68,11 +68,11 @@ static bool is_registered;
  * gain an internal check. module_layout and every out-of-tree module's
  * MODVERSIONS CRC are unaffected.
  */
-#define MINDONE_SPM_PHYS_BASE		0x10006000
-#define MINDONE_SPM_PWR_STATUS		0x16c
-#define MINDONE_SPM_PWR_STATUS_2ND	0x170
+#define X6837_SPM_PHYS_BASE		0x10006000
+#define X6837_SPM_PWR_STATUS		0x16c
+#define X6837_SPM_PWR_STATUS_2ND	0x170
 
-struct mindone_cg_pwr_guard {
+struct X6837_cg_pwr_guard {
 	resource_size_t phys;
 	u32 mask;
 };
@@ -81,7 +81,7 @@ struct mindone_cg_pwr_guard {
  * REGBASE_V() table clkchk-mt6789.c uses; mask = bit tested in both
  * PWR_STATUS and PWR_STATUS_2ND (same pvd_pwr_mask values, clkchk-mt6789.c
  * lines 283-306). */
-static const struct mindone_cg_pwr_guard mindone_cg_pwr_guards[] = {
+static const struct X6837_cg_pwr_guard X6837_cg_pwr_guards[] = {
 	{ 0x14000000, 0x00200000 },	/* mmsys       -> MT6789_POWER_DOMAIN_DISP */
 	{ 0x1f000000, 0x00200000 },	/* mdpsys      -> MT6789_POWER_DOMAIN_DISP */
 	{ 0x15020000, 0x00002000 },	/* imgsys1     -> MT6789_POWER_DOMAIN_ISP */
@@ -95,16 +95,16 @@ static const struct mindone_cg_pwr_guard mindone_cg_pwr_guards[] = {
 	/* mfgcfg (0x13fbf000) intentionally absent, see comment above */
 };
 
-static void __iomem *mindone_spm_regs;
+static void __iomem *X6837_spm_regs;
 
-static void __iomem *mindone_get_spm(void)
+static void __iomem *X6837_get_spm(void)
 {
 	void __iomem *base;
 
-	if (mindone_spm_regs)
-		return mindone_spm_regs;
+	if (X6837_spm_regs)
+		return X6837_spm_regs;
 
-	base = ioremap(MINDONE_SPM_PHYS_BASE, 0x1000);
+	base = ioremap(X6837_SPM_PHYS_BASE, 0x1000);
 	if (!base)
 		return NULL;
 
@@ -113,13 +113,13 @@ static void __iomem *mindone_get_spm(void)
 	 * either outcome is a valid, fully-formed mapping of the same
 	 * always-on SPM range.
 	 */
-	if (cmpxchg(&mindone_spm_regs, NULL, base) != NULL)
+	if (cmpxchg(&X6837_spm_regs, NULL, base) != NULL)
 		iounmap(base);
 
-	return mindone_spm_regs;
+	return X6837_spm_regs;
 }
 
-static bool mindone_cg_domain_is_off(struct mtk_clk_gate *cg)
+static bool X6837_cg_domain_is_off(struct mtk_clk_gate *cg)
 {
 	struct device *dev;
 	struct resource res;
@@ -134,18 +134,18 @@ static bool mindone_cg_domain_is_off(struct mtk_clk_gate *cg)
 	if (of_address_to_resource(dev->of_node, 0, &res))
 		return false;
 
-	for (i = 0; i < ARRAY_SIZE(mindone_cg_pwr_guards); i++) {
-		if (res.start != mindone_cg_pwr_guards[i].phys)
+	for (i = 0; i < ARRAY_SIZE(X6837_cg_pwr_guards); i++) {
+		if (res.start != X6837_cg_pwr_guards[i].phys)
 			continue;
 
-		spm = mindone_get_spm();
+		spm = X6837_get_spm();
 		if (!spm)
 			return false;
 
-		sta = readl(spm + MINDONE_SPM_PWR_STATUS);
-		sta2 = readl(spm + MINDONE_SPM_PWR_STATUS_2ND);
+		sta = readl(spm + X6837_SPM_PWR_STATUS);
+		sta2 = readl(spm + X6837_SPM_PWR_STATUS_2ND);
 
-		return !((sta | sta2) & mindone_cg_pwr_guards[i].mask);
+		return !((sta | sta2) & X6837_cg_pwr_guards[i].mask);
 	}
 
 	return false;
@@ -159,7 +159,7 @@ static int mtk_cg_bit_is_cleared(struct clk_hw *hw)
 	if (!is_registered)
 		return 0;
 
-	if (mindone_cg_domain_is_off(cg))
+	if (X6837_cg_domain_is_off(cg))
 		return 0;
 
 	regmap_read(cg->regmap, cg->sta_ofs, &val);
@@ -177,7 +177,7 @@ static int mtk_cg_bit_is_set(struct clk_hw *hw)
 	if (!is_registered)
 		return 0;
 
-	if (mindone_cg_domain_is_off(cg))
+	if (X6837_cg_domain_is_off(cg))
 		return 0;
 
 	regmap_read(cg->regmap, cg->sta_ofs, &val);

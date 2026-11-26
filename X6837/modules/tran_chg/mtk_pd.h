@@ -1,0 +1,1 @@
+../mtk_pd_charging/mtk_pd.h

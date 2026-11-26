@@ -943,6 +943,12 @@
 		rt-tcpc,rp_level = <0x02>;
 		rt-tcpc,vconn_supply = <0x01>;
 		rt-tcpc,notifier_supply_num = <0x03>;
+		/*
+		 * tcpc_event_init_work() looks up the charger psy through this
+		 * phandle; without it pd_inited_flag stays 0 and the PD policy
+		 * engine (PD 3.0 / PPS) never starts.
+		 */
+		charger = <&switch_chg>;
 		rt1711pd,intr_gpio = <&pio 0x45 0x00>;
 		rt1711pd,intr_gpio_num = <0x45>;
 
@@ -1030,6 +1036,15 @@
 	bc12 = <&switch_chg>;
 	bc12_sel = <0x00>;
 	status = "okay";
+};
+
+/*
+ * The PMIC chrdet node (mt6789-pmic.dtsi) wants bc12 = mt6375_chg, a charger this board does not have
+ * (the BC1.2 charger is the sc8950 handled by mtk_ctd above). mtk_chg_det then defers forever and is
+ * re-probed ~90 times during boot. It has never bound on this board, so disabling it changes nothing else.
+ */
+&mtk_chrdet {
+	status = "disabled";
 };
 
 &charger {
@@ -1419,6 +1434,8 @@
 &extcon_usb {
 	compatible = "mediatek,extcon-usb";
 	status = "okay";
+	/* this board has no MT6375 (mt6789-usb.dtsi's default); VBUS comes from the sc8950 OTG regulator */
+	vbus-supply = <&otg_vbus>;
 	charger = <&switch_chg>;
 	bootmode = <&chosen>;
 };

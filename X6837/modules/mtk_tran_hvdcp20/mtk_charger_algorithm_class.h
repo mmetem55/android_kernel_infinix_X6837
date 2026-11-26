@@ -1,0 +1,1 @@
+../mtk_charger_algorithm_class/mtk_charger_algorithm_class.h
