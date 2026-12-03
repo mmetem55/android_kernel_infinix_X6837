@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/*
- * Transsion unified fingerprint driver: ioctl entry. The HAL of each
- * supported vendor (Goodix, Sunwave/Fortsense, Chipone, Cdfinger, FPC,
- * Focaltech, Silead, OXI, Egis) uses its own command set; all of them are
- * handled here.
- */
+/* ioctl entry: handles the command sets of all supported vendor HALs. */
 #include <linux/delay.h>
 #include <linux/gpio.h>
 #include <linux/interrupt.h>

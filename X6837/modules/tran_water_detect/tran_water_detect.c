@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Transsion water (liquid) detection on the type-c SBU lines.
- *
- * Reconstructed from tran_water_detect.ko.  A polling thread toggles two
- * GPIOs on the SBU pins and decides whether the connector is wet; the result
- * is reported through a uevent, the tranlog cloud engine and the
- * "water_detect" tran_device consumed by tran_chg.
+ * Water detection on the type-c SBU lines: a polling thread toggles two GPIOs and reports the result through a uevent
+ * and the "water_detect" tran_device. Reconstructed from tran_water_detect.ko.
  */
 
 #include <linux/delay.h>

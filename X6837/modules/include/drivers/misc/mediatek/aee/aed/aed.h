@@ -292,4 +292,8 @@ extern void slog(const char *fmt, ...);
 extern int mtk_slog_init(void);
 extern void mtk_slog_exit(void);
 
+/* expdb_pstore_ack.c */
+int expdb_pstore_ack_init(void);
+void expdb_pstore_ack_exit(void);
+
 #endif

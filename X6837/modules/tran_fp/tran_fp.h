@@ -1,11 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
- * Transsion unified fingerprint driver.
- *
- * A single SPI driver probes the sensor, detects which vendor's chip is
- * fitted by reading its id with each vendor's protocol (only the vendors
- * named in the "tran_fp" dts node are tried) and then exposes the HAL
- * interface of that vendor (ioctl, uevent/netlink, sysfs) on /dev/<name>.
+ * Unified fingerprint driver: detects the fitted vendor chip over SPI (vendors named in the "tran_fp" dts node)
+ * and exposes that vendor's HAL interface on /dev/<name>.
  */
 #ifndef __TRAN_FP_H__
 #define __TRAN_FP_H__

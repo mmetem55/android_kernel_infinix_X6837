@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Transsion unified fingerprint driver: sensor id readers and chip detection.
- * Each vendor reader performs that vendor's id read sequence over SPI and
- * stores the raw bytes in id[16]; tran_get_fp_sensor_chip_id() then
- * identifies the vendor from those bytes.
+ * Sensor id readers and chip detection: each vendor reader stores the raw id bytes in id[16],
+ * tran_get_fp_sensor_chip_id() identifies the vendor from them.
  */
 #include <linux/delay.h>
 #include <linux/module.h>

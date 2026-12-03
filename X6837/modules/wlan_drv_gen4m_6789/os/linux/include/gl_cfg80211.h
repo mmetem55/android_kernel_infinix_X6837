@@ -401,6 +401,7 @@ int mtk_cfg80211_suspend(struct wiphy *wiphy,
 			 struct cfg80211_wowlan *wow);
 
 int mtk_cfg80211_resume(struct wiphy *wiphy);
+void wlanCfgResyncSchedule(void);
 
 /* cfg80211 wrapper hooks */
 #if CFG_ENABLE_UNIFY_WIPHY

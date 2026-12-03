@@ -1207,7 +1207,7 @@ void halHifSwInfoUnInit(IN struct GLUE_INFO *prGlueInfo)
 	prBusInfo = prChipInfo->bus_info;
 	prSwWfdmaInfo = &prBusInfo->rSwWfdmaInfo;
 
-	del_timer_sync(&prHifInfo->rSerTimer);
+	timer_delete_sync(&prHifInfo->rSerTimer);
 
 	halUninitMsduTokenInfo(prGlueInfo->prAdapter);
 	halWpdmaFreeRing(prGlueInfo);
@@ -3309,7 +3309,7 @@ void halHwRecoveryFromError(IN struct ADAPTER *prAdapter)
 
 	case ERR_RECOV_WAIT_MCU_NORMAL:
 		if (u4Status & ERROR_DETECT_MCU_NORMAL_STATE) {
-			del_timer_sync(&prHifInfo->rSerTimer);
+			timer_delete_sync(&prHifInfo->rSerTimer);
 
 			/* update Beacon frame if operating in AP mode. */
 			DBGLOG(HAL, INFO, "SER(T) Host re-initialize BCN\n");

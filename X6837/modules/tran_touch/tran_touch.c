@@ -1,26 +1,7 @@
 // SPDX-License-Identifier: GPL
 /*
- * tran_touch.ko -- Transsion touch-panel framework ("Force BOOTMODE 0 -Shivelight")
- *
- * Reverse-engineered from tran_touch.ko
- *   (vermagic 5.10.177-android12-9-g528ebb790bcc-dirty, clang 12.0.5, CFI+SCS)
- *   depends: mtk_disp_notify
- *
- * What the module does:
- *  - binds to the "mediatek,touch" / "transsion,touch" platform device (driver
- *    name "tran-tpd"), parses the supplier table out of the device tree,
- *  - lets vendor touch-IC drivers register a `struct tran_controller` via
- *    register_ts_controller(), picks the one whose vendor/IC name matches the
- *    LCM name found in /chosen "atag,videolfb",
- *  - forwards display blank events (mtk_disp_notifier) and charger events to
- *    the selected controller (suspend / resume / USB noise mode),
- *  - exposes gesture, game-mode, report-rate, border suppression and
- *    selftest nodes in /proc and sysfs,
- *  - offers tran_call_tp_cmd_handle() so the panel drivers can sequence the
- *    touch IC around LCM power transitions (cmds 0x3e9/0x3ea/0x3eb).
- *
- * Structure layouts are recovered from field offsets; unnamed members are
- * padding that the binary never touches.
+ * Touch-panel framework: binds the "tran-tpd" platform device, selects the touch-IC controller matching the LCM name
+ * and forwards display, charger and gesture events to it. Reconstructed from tran_touch.ko.
  */
 #include <linux/completion.h>
 #include <linux/input.h>

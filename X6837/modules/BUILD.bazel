@@ -90,6 +90,7 @@ ddk_module(
         "aee_aed/aee-common.c",
         "aee_aed/slog.c",
         "aee_aed/reboot-reason.c",
+        "aee_aed/expdb_pstore_ack.c",
     ],
     out = "aee_aed.ko",
     hdrs = glob([
@@ -8913,12 +8914,17 @@ ddk_module(
         "WMT_CREATE_NODE_DYNAMIC=1",
         "WMT_DBG_SUPPORT=1",
         "WMT_DEVAPC_DBG_SUPPORT=0",
+        # wmt_dev.c registers its display (LPBK/quick-sleep) notifier only under
+        # IS_ENABLED(CONFIG_DRM_MEDIATEK); without it the connsys never powers down
+        # after the last function goes off (CONN2AP wake stuck -> no deep sleep).
+        "CONFIG_DRM_MEDIATEK=1",
     ],
     copts = _X6837_COPTS,
     deps = [
         ":X6837_headers",
         ":btif_drv",
         ":connadp",
+        ":mtk_disp_notify",
     ],
 )
 
@@ -9851,6 +9857,18 @@ ddk_module(
 )
 
 ddk_module(
+    name = "tran_faceguard",
+    srcs = [
+        "tran_faceguard/tran_faceguard.c",
+        "tran_faceguard/tran_faceguard_uapi.h",
+    ],
+    out = "tran_faceguard.ko",
+    kernel_build = "//common/X6837:X6837",
+    copts = _X6837_COPTS,
+    deps = [":X6837_headers"],
+)
+
+ddk_module(
     name = "memfusion",
     srcs = [
         "memfusion/memfusion.c",
@@ -10087,6 +10105,7 @@ kernel_module_group(
         ":tran_fre",
         ":fpsgo",
         ":memfusion",
+        ":tran_faceguard",
         ":mtk_fpsgo",
         ":tran_expand_key",
         ":monitor_hang",

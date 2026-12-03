@@ -223,6 +223,10 @@ u_int8_t wlan_perf_monitor_force_enable = TRUE;
 u_int8_t wlan_perf_monitor_force_enable = FALSE;
 #endif
 
+static uint32_t X6837_wifi_os_filter;
+static bool X6837_wifi_pm_applied;
+static DEFINE_MUTEX(X6837_wifi_pm_lock);
+
 static int wlan_fb_notifier_callback(struct notifier_block
 				*self, unsigned long event, void *data);
 
@@ -1121,7 +1125,7 @@ static inline void kalGROTimerStart(
 
 static inline void kalGROTimerStop(struct ADAPTER *prAdapter)
 {
-	del_timer_sync(&prAdapter->rRxGROTimer);
+	timer_delete_sync(&prAdapter->rRxGROTimer);
 }
 
 void kalGROTimerInit(struct ADAPTER *prAdapter)
@@ -1923,6 +1927,9 @@ kalIndicateStatusAndComplete(IN struct GLUE_INFO
 		kalSetMediaStateIndicated(prGlueInfo,
 			MEDIA_STATE_DISCONNECTED,
 			ucBssIndex);
+
+		/* make sure cfg80211 really dropped the link */
+		wlanCfgResyncSchedule();
 
 		/* Check SAP channel */
 		p2pFuncSwitchSapChannel(prGlueInfo->prAdapter);
@@ -5328,7 +5335,7 @@ u_int8_t kalSetTimer(IN struct GLUE_INFO *prGlueInfo,
 		mod_timer(&prGlueInfo->tickfn,
 			  jiffies + u4Interval * HZ / MSEC_PER_SEC);
 	} else {
-		del_timer_sync(&(prGlueInfo->tickfn));
+		timer_delete_sync(&(prGlueInfo->tickfn));
 
 		prGlueInfo->tickfn.expires = jiffies + u4Interval * HZ /
 					     MSEC_PER_SEC;
@@ -5354,7 +5361,7 @@ u_int8_t kalCancelTimer(IN struct GLUE_INFO *prGlueInfo)
 
 	clear_bit(GLUE_FLAG_TIMEOUT_BIT, &prGlueInfo->ulFlag);
 
-	if (del_timer_sync(&(prGlueInfo->tickfn)) >= 0)
+	if (timer_delete_sync(&(prGlueInfo->tickfn)) >= 0)
 		return TRUE;
 	else
 		return FALSE;
@@ -8700,6 +8707,14 @@ static int wlan_fb_notifier_callback(struct notifier_block
 	case MTK_DISP_BLANK_UNBLANK:
 		kalSetPerMonEnable(prGlueInfo);
 		wlan_fb_power_down = FALSE;
+		/* give the PM notifier's parked OS filter back before restoring */
+		mutex_lock(&X6837_wifi_pm_lock);
+		if (X6837_wifi_pm_applied) {
+			prGlueInfo->prAdapter->u4OsPacketFilter =
+				X6837_wifi_os_filter;
+			X6837_wifi_pm_applied = false;
+		}
+		mutex_unlock(&X6837_wifi_pm_lock);
 		wlanSetSuspendMode(prGlueInfo, FALSE);
 		break;
 	case MTK_DISP_BLANK_POWERDOWN:
@@ -8718,22 +8733,37 @@ end:
 	return 0;
 }
 
-static uint32_t X6837_wifi_os_filter;
-static bool X6837_wifi_os_filter_saved;
-
+/*
+ * true while the unicast-only filter is installed by the PM notifier and the
+ * original OS filter is parked in X6837_wifi_os_filter. Protected by the mutex.
+ *
+ * suspend-service may attempt hundreds of suspend cycles per hour; applying and
+ * undoing the filter (4+ FW round trips + firmware-own wait) around each cycle
+ * wakes the main thread and the firmware every time and defeats deep sleep. So
+ * the filter is installed once and kept while the screen is off; it is
+ * restored on the first screen-on (or at resume if the screen is on).
+ */
 static int X6837_wifi_pm_event(struct notifier_block *nb,
 				 unsigned long event, void *unused)
 {
 	struct GLUE_INFO *prGlueInfo = wlan_fb_notifier_priv_data;
+	uint32_t len = 0;
 
 	if (!prGlueInfo || !wlanIsDriverReady(prGlueInfo))
 		return NOTIFY_DONE;
 	if (event == PM_SUSPEND_PREPARE) {
-		uint32_t f = PARAM_PACKET_FILTER_DIRECTED, len = 0, i;
+		uint32_t f = PARAM_PACKET_FILTER_DIRECTED, i;
 
+		mutex_lock(&X6837_wifi_pm_lock);
+		if (X6837_wifi_pm_applied) {
+			mutex_unlock(&X6837_wifi_pm_lock);
+			return NOTIFY_DONE;
+		}
 		X6837_wifi_os_filter = prGlueInfo->prAdapter->u4OsPacketFilter &
 					 PARAM_PACKET_FILTER_SUPPORTED;
-		X6837_wifi_os_filter_saved = true;
+		X6837_wifi_pm_applied = true;
+		mutex_unlock(&X6837_wifi_pm_lock);
+
 		wlanSetSuspendMode(prGlueInfo, TRUE);
 		kalIoctl(prGlueInfo, wlanoidSetCurrentPacketFilter, &f,
 			 sizeof(f), FALSE, FALSE, TRUE, &len);
@@ -8741,19 +8771,22 @@ static int X6837_wifi_pm_event(struct notifier_block *nb,
 			usleep_range(5000, 6000);
 		if (!READ_ONCE(prGlueInfo->prAdapter->fgIsFwOwn))
 			pr_info("wlan pm: suspend with driver own held\n");
-		pr_debug("wlan pm: suspend -> unicast-only filter (0x%x), OS filter 0x%x saved\n",
-			f, X6837_wifi_os_filter);
 	} else if (event == PM_POST_SUSPEND) {
-		uint32_t f = prGlueInfo->prAdapter->u4OsPacketFilter &
-			     PARAM_PACKET_FILTER_SUPPORTED, len = 0;
+		uint32_t f;
 
-		if (X6837_wifi_os_filter_saved)
-			f = X6837_wifi_os_filter;
-		X6837_wifi_os_filter_saved = false;
+		mutex_lock(&X6837_wifi_pm_lock);
+		/* screen still off: keep the filter, screen-on restores it */
+		if (!X6837_wifi_pm_applied || wlan_fb_power_down) {
+			mutex_unlock(&X6837_wifi_pm_lock);
+			return NOTIFY_DONE;
+		}
+		f = X6837_wifi_os_filter;
+		X6837_wifi_pm_applied = false;
+		mutex_unlock(&X6837_wifi_pm_lock);
+
 		kalIoctl(prGlueInfo, wlanoidSetCurrentPacketFilter, &f,
 			 sizeof(f), FALSE, FALSE, TRUE, &len);
 		wlanSetSuspendMode(prGlueInfo, FALSE);
-		pr_debug("wlan pm: resume -> restore filter (0x%x)\n", f);
 	}
 	return NOTIFY_DONE;
 }
@@ -8767,6 +8800,9 @@ int32_t kalFbNotifierReg(IN struct GLUE_INFO *prGlueInfo)
 	int32_t i4Ret;
 
 	wlan_fb_notifier_priv_data = prGlueInfo;
+	mutex_lock(&X6837_wifi_pm_lock);
+	X6837_wifi_pm_applied = false;
+	mutex_unlock(&X6837_wifi_pm_lock);
 
 	register_pm_notifier(&X6837_wifi_pm_nb);
 

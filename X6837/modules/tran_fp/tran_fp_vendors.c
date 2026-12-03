@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/*
- * Transsion unified fingerprint driver: per vendor glue (irq handlers, lcd
- * notifiers, sysfs/proc nodes, key mapping and the setup of the detected
- * chip).
- */
+/* Per vendor glue: irq handlers, lcd notifiers, sysfs/proc nodes, key mapping and chip setup. */
 #include <linux/delay.h>
 #include <linux/interrupt.h>
 #include <linux/kernel.h>

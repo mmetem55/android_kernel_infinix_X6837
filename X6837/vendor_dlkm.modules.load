@@ -91,6 +91,7 @@ camera_isp.ko
 camera_rsc_isp60.ko
 camera_dip_isp6s.ko
 imgsensor_isp6s.ko
+tran_faceguard.ko
 flashlight.ko
 flashlights-dummy-gpio.ko
 mtk_vcodec_common.ko

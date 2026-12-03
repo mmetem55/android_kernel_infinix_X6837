@@ -1656,6 +1656,9 @@ struct GLUE_INFO *wlanGetGlueInfo(void)
 /*----------------------------------------------------------------------------*/
 
 static struct delayed_work workq;
+static void wlanCfgResyncWorkQueue(struct work_struct *work);
+/* statically initialised: may be scheduled from resume before probe-time init */
+static DECLARE_DELAYED_WORK(rCfgResyncWork, wlanCfgResyncWorkQueue);
 struct net_device *gPrDev;
 
 static void wlanSetMulticastList(struct net_device *prDev)
@@ -4965,6 +4968,9 @@ int32_t wlanOnWhenProbeSuccess(struct GLUE_INFO *prGlueInfo,
 #endif
 	kalSetHalted(FALSE);
 
+	/* re-apply the country Android gave us (see gl_proc.c) */
+	wlanApplyUserCountry(prGlueInfo);
+
 
 #ifdef CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH
 #if (CFG_SUPPORT_ICS == 1)
@@ -5731,6 +5737,52 @@ static int32_t wlanProbe(void *pvData, void *pvDriverData)
 	return i4Status;
 }				/* end of wlanProbe() */
 
+/*
+ * cfg80211 <-> driver connection state reconciliation.
+ *
+ * cfg80211 only clears wdev->connected from cfg80211_disconnected(). If the
+ * driver goes disconnected without that event reaching cfg80211 (event lost
+ * across suspend/resume, Wi-Fi off/on, join/abort race), wdev->connected stays
+ * true forever: every MAC-randomised scan (wificond) fails with -EOPNOTSUPP,
+ * new connects fail with -EALREADY and cfg80211_disconnect() never reaches the
+ * driver (ssid_len == 0). Wi-Fi is then dead until the driver is reloaded.
+ */
+
+static void wlanCfgResyncStale(struct GLUE_INFO *prGlueInfo)
+{
+	uint32_t u4Idx;
+
+	for (u4Idx = 0; u4Idx < KAL_AIS_NUM; u4Idx++) {
+		struct net_device *prDev = wlanGetNetDev(prGlueInfo, u4Idx);
+
+		if (!prDev || !prDev->ieee80211_ptr ||
+		    !prDev->ieee80211_ptr->connected)
+			continue;
+		if (kalGetMediaStateIndicated(prGlueInfo, u4Idx) ==
+		    MEDIA_STATE_CONNECTED)
+			continue;
+		DBGLOG(INIT, WARN,
+		       "cfg80211 connected but driver is not, resync [%u]\n",
+		       u4Idx);
+		cfg80211_disconnected(prDev, 0, NULL, 0, TRUE, GFP_KERNEL);
+	}
+}
+
+static void wlanCfgResyncWorkQueue(struct work_struct *work)
+{
+	struct GLUE_INFO *prGlueInfo = wlanGetGlueInfo();
+
+	if (!prGlueInfo || !prGlueInfo->prAdapter || kalIsHalted())
+		return;
+	wlanCfgResyncStale(prGlueInfo);
+}
+
+/* may be called from any context; checks again after the events settled */
+void wlanCfgResyncSchedule(void)
+{
+	schedule_delayed_work(&rCfgResyncWork, 2 * HZ);
+}
+
 void
 wlanOffNotifyCfg80211Disconnect(IN struct GLUE_INFO *prGlueInfo)
 {
@@ -5740,13 +5792,24 @@ wlanOffNotifyCfg80211Disconnect(IN struct GLUE_INFO *prGlueInfo)
 	DBGLOG(INIT, TRACE, "start.\n");
 
 	for (u4Idx = 0; u4Idx < KAL_AIS_NUM; u4Idx++) {
+		struct net_device *prDevHandler =
+			wlanGetNetDev(prGlueInfo, u4Idx);
+
+		if (!prDevHandler)
+			continue;
+		/*
+		 * Also notify when only cfg80211 still thinks it is connected
+		 * (driver state already disconnected, event lost): a stale
+		 * wdev->connected survives Wi-Fi off/on because wlan0 stays
+		 * registered, makes MAC-randomised scans (wificond) fail with
+		 * -EOPNOTSUPP and cfg80211_disconnect() never reaches the
+		 * driver (ssid_len == 0), so Wi-Fi cannot scan/connect.
+		 */
 		if (kalGetMediaStateIndicated(prGlueInfo,
 			u4Idx) ==
-		    MEDIA_STATE_CONNECTED) {
-			struct net_device *prDevHandler =
-				wlanGetNetDev(prGlueInfo, u4Idx);
-			if (!prDevHandler)
-				continue;
+		    MEDIA_STATE_CONNECTED ||
+		    (prDevHandler->ieee80211_ptr &&
+		     prDevHandler->ieee80211_ptr->connected)) {
 			cfg80211_disconnected(
 				prDevHandler, 0, NULL, 0,
 				TRUE, GFP_KERNEL);
@@ -5907,10 +5970,14 @@ static void wlanRemove(void)
 
 	wlanOffStopWlanThreads(prGlueInfo);
 
+	/* no more indications can race with us now: drop any stale cfg80211 link */
+	cancel_delayed_work_sync(&rCfgResyncWork);
+	wlanCfgResyncStale(prGlueInfo);
+
 	if (HAL_IS_TX_DIRECT(prAdapter)) {
 		if (prAdapter->fgTxDirectInited) {
-			del_timer_sync(&prAdapter->rTxDirectSkbTimer);
-			del_timer_sync(&prAdapter->rTxDirectHifTimer);
+			timer_delete_sync(&prAdapter->rTxDirectSkbTimer);
+			timer_delete_sync(&prAdapter->rTxDirectHifTimer);
 		}
 	}
 

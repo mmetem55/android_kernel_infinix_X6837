@@ -1346,6 +1346,7 @@ int32_t procRemoveProcfs(void);
 
 
 int32_t procInitFs(void);
+void wlanApplyUserCountry(struct GLUE_INFO *prGlueInfo);
 int32_t procUninitProcFs(void);
 
 

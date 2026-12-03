@@ -5668,15 +5668,22 @@ int mtk_cfg80211_resume(struct wiphy *wiphy)
 	clear_bit(SUSPEND_FLAG_CLEAR_WHEN_RESUME,
 		  &prAdapter->ulSuspendFlag);
 
-	rStatus = kalIoctl(prGlueInfo,
-			wlanoidIndicateBssInfo,
-			(void *) NULL,
-			0,
-			FALSE, FALSE, FALSE, &u4InfoLen);
+	/* link events may have been lost across suspend: reconcile cfg80211 */
+	wlanCfgResyncSchedule();
 
-	if (rStatus != WLAN_STATUS_SUCCESS)
-		DBGLOG(REQ, WARN, "ScanResultLog error:%x\n",
-		       rStatus);
+	/* only wake the main thread when sched-scan results are pending */
+	if (READ_ONCE(prAdapter->rWifiVar.rScanInfo.rSchedScanParam.
+		      aprPendingBssDescToInd[0])) {
+		rStatus = kalIoctl(prGlueInfo,
+				wlanoidIndicateBssInfo,
+				(void *) NULL,
+				0,
+				FALSE, FALSE, FALSE, &u4InfoLen);
+
+		if (rStatus != WLAN_STATUS_SUCCESS)
+			DBGLOG(REQ, WARN, "ScanResultLog error:%x\n",
+			       rStatus);
+	}
 	if (prGlueInfo->prAdapter->u4HostStatusEmiOffset)
 		kalSetSuspendFlagToEMI(prGlueInfo->prAdapter, FALSE);
 end:

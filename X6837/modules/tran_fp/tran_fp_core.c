@@ -1011,6 +1011,8 @@ static int tran_fp_probe(struct spi_device *spi)
 	ret = tran_get_fp_sensor_chip_id(d);
 	if (ret < 0) {
 		fp_err(" tran_get_fp_sensor_chip_id failed\n");
+		/* No sensor: switch the SPI clock off, it blocks the deepest SoC suspend state. */
+		d->ops.close_clock(d);
 		goto err_res;
 	}
 

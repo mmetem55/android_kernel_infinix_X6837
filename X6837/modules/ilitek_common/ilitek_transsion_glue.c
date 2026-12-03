@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * ilitek_transsion_glue.c -- tran_touch glue of ilitek_common.ko (ILITEK TDDI v3.0.9.2.230412)
- *
- * Reverse-engineered from ilitek_common.ko (depends: tran_touch).  Plugs the ILITEK core into
- * tran_touch: controller/ops tables, gesture map, set_ts_mode, versions, selftest, init/exit.
- * Supports ILI77600A and ILI7807S TDDI panels (see support_list).
+ * tran_touch glue of ilitek_common: controller/ops tables, gesture map, selftest for ILI77600A and ILI7807S.
+ * Reconstructed from ilitek_common.ko.
  */
 #include "ilitek_v3.h"
 
@@ -198,12 +195,7 @@ static void resume_by_ddi(void)
 	ili_resume_by_ddi();
 }
 
-/*
- * cmd values come from tran_touch:
- *   100/101  charger noise mode: handled by ILITEK's own battery-check workqueue -> no-op here
- *   0x66     game state -> func_ctrl "game_mode" (value inverted)
- *   0x67     edge reject -> func_ctrl "edge_palm"
- */
+/* cmd from tran_touch: 100/101 charger noise mode (no-op here), 0x66 game state, 0x67 edge reject */
 static void set_ts_mode(int cmd, int val)
 {
 	if (cmd == 100 || cmd == 101)

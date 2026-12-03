@@ -71,6 +71,7 @@
  *******************************************************************************
  */
 #include "precomp.h"
+#include <linux/ctype.h>
 #include "gl_os.h"
 #include "gl_kal.h"
 #include "debug.h"
@@ -1158,13 +1159,56 @@ freeBuf:
 	return i4Ret;
 }
 
+/*
+ * Country code coming from Android (telephony MCC country, see init.mt6789.rc).
+ *
+ * The framework's own path (supplicant setCountryCode) does not work on this
+ * vendor supplicant, so init writes the ISO country of the SIM / network here.
+ * The value is kept and re-applied every time the adapter is started again,
+ * because the driver falls back to the world domain on each Wi-Fi off/on.
+ * Accepts "tr", "TR", "tr,", ",de" and similar: the first two consecutive
+ * letters are used, anything without letters (no service) is ignored.
+ */
+static char g_aucUserCountry[2];
+
+static int wlanProcParseCountry(const char *buf, size_t len, char out[2])
+{
+	size_t i;
+
+	for (i = 0; i + 1 < len; i++) {
+		if (isalpha(buf[i]) && isalpha(buf[i + 1])) {
+			out[0] = toupper(buf[i]);
+			out[1] = toupper(buf[i + 1]);
+			return 0;
+		}
+	}
+	return -EINVAL;
+}
+
+/* called with the adapter running (also from wlanProbe after each Wi-Fi on) */
+void wlanApplyUserCountry(struct GLUE_INFO *prGlueInfo)
+{
+	char aucCountry[3];
+	uint32_t u4BufLen = 0;
+
+	if (!prGlueInfo || !g_aucUserCountry[0])
+		return;
+	aucCountry[0] = g_aucUserCountry[0];
+	aucCountry[1] = g_aucUserCountry[1];
+	aucCountry[2] = '\0';
+	if (kalIoctl(prGlueInfo, wlanoidSetCountryCode, aucCountry, 2,
+		     FALSE, FALSE, TRUE, &u4BufLen) != WLAN_STATUS_SUCCESS)
+		DBGLOG(INIT, WARN, "failed to apply country %s\n", aucCountry);
+	else
+		DBGLOG(INIT, INFO, "applied Android country %s\n", aucCountry);
+}
+
 static ssize_t procCountryWrite(struct file *file, const char __user *buffer,
 	size_t count, loff_t *data)
 {
 	uint8_t *pucProcBuf = kalMemZAlloc(PROC_MAX_BUF_SIZE, VIR_MEM_TYPE);
-	uint32_t u4BufLen = 0;
-	uint32_t rStatus;
 	uint32_t u4CopySize = PROC_MAX_BUF_SIZE;
+	char aucCountry[2];
 	int32_t i4Ret = 0;
 
 	if (buffer == NULL || pucProcBuf == NULL) {
@@ -1181,16 +1225,16 @@ static ssize_t procCountryWrite(struct file *file, const char __user *buffer,
 	}
 	pucProcBuf[u4CopySize] = '\0';
 
-	rStatus = kalIoctl(g_prGlueInfo_proc, wlanoidSetCountryCode,
-			   &pucProcBuf[0], 2, FALSE, FALSE, TRUE, &u4BufLen);
-	if (rStatus != WLAN_STATUS_SUCCESS) {
-		DBGLOG(INIT, INFO, "failed set country code: %s\n",
-			pucProcBuf);
-		i4Ret = -EINVAL;
+	if (wlanProcParseCountry(pucProcBuf, u4CopySize, aucCountry)) {
+		/* nothing usable (no service / empty): keep what we have */
+		i4Ret = count;
 		goto freeBuf;
 	}
+	g_aucUserCountry[0] = aucCountry[0];
+	g_aucUserCountry[1] = aucCountry[1];
+	wlanApplyUserCountry(g_prGlueInfo_proc);
 
-	i4Ret = u4CopySize;
+	i4Ret = count;
 freeBuf:
 	if (pucProcBuf)
 		kalMemFree(pucProcBuf, VIR_MEM_TYPE, PROC_MAX_BUF_SIZE);

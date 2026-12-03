@@ -2516,6 +2516,9 @@ static int __init aed_init(void)
 {
 	int err;
 
+	/* drop the stale LK copy of pstore in expdb (no userspace AEE daemon does it) */
+	expdb_pstore_ack_init();
+
 	if (!aee_is_enable()) {
 		pr_info("%s: aee is disable\n", __func__);
 		return 0;
@@ -2560,6 +2563,8 @@ static int __init aed_init(void)
 
 static void __exit aed_exit(void)
 {
+	expdb_pstore_ack_exit();
+
 	if (!aee_is_enable())
 		return;
 

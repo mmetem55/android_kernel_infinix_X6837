@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Transsion USB signal (D+/D-) control for the charger.
- *
- * Reconstructed from tran_usb_ctrl.ko.  One "usb_control" tran_device
- * serialises the users of the USB data lines (HVDCP, TC30, RFC handshake,
- * TA off) and drives them through the charger IC dp/dm switch, the dvchg
- * dp/dm switch or plain pinctrl GPIO states.
+ * USB D+/D- control for the charger: serialises HVDCP, TC30, RFC handshake and TA off users of the data lines.
+ * Reconstructed from tran_usb_ctrl.ko.
  */
 
 #include <linux/delay.h>
@@ -599,17 +595,8 @@ static int (* const usb_ctrl_handler[USB_CTRL_MAX])(struct usb_info *, int) = {
 };
 
 /*
- * ---- QC 3.0 continuous mode ---------------------------------------------------
- * Timing from a QC3.0 Class A source datasheet (Diodes AP43331N, "QC3.0 DECODER SECTION", and the
- * onsemi NCP4371 description of the same protocol):
- *   - continuous mode is entered by D+ = 0.6V and D- = 3.3V; the source filters a mode change for
- *     tGLITCH_V_CHANGE = 20..60 ms and ignores pulses before TV_NEW_REQUEST_CONT after that
- *   - increment: D+ pulsed from 0.6V up to 3.3V for tACTIVE = 0.2..15 ms, then back to 0.6V for
- *     tINACTIVE >= 200 us (source glitch filter tGLITCH_CONT_CHANGE = 100..200 us)
- *   - decrement: D- pulsed from 3.3V down to 0.6V for tACTIVE, then back to 3.3V
- *   - each pulse moves VBUS by 200 mV (Class A: 3.6V..12V)
- * The SC8950A DP/DM DAC (datasheet REG01) provides the 0.6V and 3.3V levels; the pulse width below
- * (about 1 ms plus one I2C write) sits in the middle of the 0.2..15 ms window.
+ * QC 3.0 continuous mode: D+/D- pulses of about 1 ms (window 0.2..15 ms) move VBUS by 200 mV per pulse;
+ * the SC8950A DP/DM DAC provides the 0.6 V and 3.3 V levels.
  */
 #define QC3_MODE_SETTLE_MS	100
 #define QC3_PULSE_US		1000
