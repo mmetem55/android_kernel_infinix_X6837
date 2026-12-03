@@ -8,27 +8,35 @@ Linux 5.10 (the `android12-5.10` line, on Android 15); this tree is 6.12.
 
 ## What works
 
-Boots to `boot_completed` in ~21 s. Sound (speaker, headset, Bluetooth, microphone), voice calls
-and mobile data, Wi-Fi, Bluetooth, NFC, camera, fingerprint, USB, charging, suspend/resume.
+Boots to `boot_completed` in ~21 s. Sound (speaker, earpiece, headset, Bluetooth, microphone), voice
+calls, SMS, mobile data, IMS/VoLTE registration, LTE carrier aggregation, SIM on/off, Wi-Fi
+(regulatory country follows the SIM), Bluetooth, FM radio, NFC, camera, video, face unlock, USB,
+charging, suspend/resume with deep sleep, 120 Hz display.
 
-**Camera.** Both logical cameras of the flip module; the main IMX766 sensor's full 4096×3072
-mode, brought up faster through burst I2C writes and chunked EEPROM calibration reads.
+**NFC.** SLM controller, driven by the `pn553` module and the `hardware/slm/nfc` AIDL HAL.
 
-**Video.** Hardware decode and encode through the stateful V4L2 driver (`mtk_vcodec`), behind an
-open Codec2 HAL.
+**Camera.** Rear S5KHM6SX including 4K recording, front GC32E1, macro GC02M1, flash OCP81375.
 
-**Graphics.** MDP.
+**Video.** Hardware Codec2 decode and encode through the stateful V4L2 driver (`mtk_vcodec`), 4K encode.
+
+**Face unlock.** Userspace HAL (2D RGB, class WEAK) with the `tran_faceguard` module: sensor audit,
+liveness attestation, kernel lockout and sealed template storage.
+
+**Fingerprint.** The `tran_fp` driver detects the sensor at probe. No sensor is fitted on the reference
+unit; its absence is handled without errors.
+
+**Diagnostics.** `expdb_pstore_ack` drops the stale crash copy kept by the MediaTek LK, so pstore
+reports the current boot.
 
 **Thermal.** MediaTek thermal framework drivers; vendor policy is applied by `thermal_core`.
 
-## What does not
+## Not present on this hardware
 
 | | |
 |---|---|
-| **RPMB** | Hardware-backed key storage is unfinished — the replay-protected block fails its MAC check. Storage falls back safely; boot and normal use are unaffected. |
-| **60 Hz panel mode** | Exists on a branch, held back: the panel reports no physical size, so the second mode reaches apps at dpi 0. |
-| **High-speed capture** | 120 fps not reached. |
-| **HDR** | Not implemented. |
+| **5G** | The modem is LTE only (LWCG). |
+| **eSE** | No secure element; the NFC HAL reports none. |
+| **ViLTE** | Follows the carrier configuration of the SIM. |
 
 ## Things that cost real work
 
